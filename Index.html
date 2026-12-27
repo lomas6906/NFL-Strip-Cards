@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NFL Quarter Strip Cards — Live Shared Pool</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f172a;
+    --panel-2: #162033;
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #10b981;
+    --accent-2: #3b82f6;
+    --gold: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 64px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(7, 11, 20, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border); padding: 12px 16px;
+  }
+  .header-inner {
+    max-width: 980px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #34d399, #059669);
+    display: grid; place-items: center; font-weight: 800; color: #052e16;
+  }
+  .brand h1 { font-size: 16px; margin: 0; }
+  .brand p { font-size: 12px; color: var(--muted); margin: 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, input {
+    font: inherit; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); padding: 8px 12px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #052e16; font-weight: 700; border: none; }
+  button.secondary { background: #1d4ed8; border: none; font-weight: 600; }
+  button.ghost { background: transparent; }
+  button:hover { filter: brightness(1.08); }
+  main { max-width: 980px; margin: 18px auto; padding: 0 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; margin-bottom: 16px;
+  }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .badge.gold { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+  .badge.sync { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border-color: rgba(59, 130, 246, 0.35); }
+  .sync-panel {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 13px;
+  }
+  .sync-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px; margin-top: 8px;
+  }
+  .sync-grid input { width: 100%; cursor: text; font-size: 12px; }
+  .matchup-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .matchup-grid label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .matchup-grid input { width: 100%; cursor: text; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab.active { background: var(--text); color: var(--bg); font-weight: 700; }
+  .strips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .strip { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .strip-head {
+    padding: 10px 12px; background: rgba(15, 23, 42, 0.85); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .line-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); font-size: 13px;
+  }
+  .line-row:last-child { border-bottom: none; }
+  .line-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .line-num { color: var(--muted); font-weight: 700; width: 20px; }
+  .claim-btn {
+    padding: 4px 8px; font-size: 12px; border-radius: 8px;
+    background: rgba(16, 185, 129, 0.16); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.35);
+    white-space: nowrap;
+  }
+  .foil {
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+    background: linear-gradient(135deg, #334155, #475569); color: #e2e8f0; border: 1px dashed rgba(255,255,255,0.25);
+  }
+  .foil.revealed { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1c1917; border-style: solid; }
+  .winner { outline: 2px solid var(--gold); background: rgba(245, 158, 11, 0.14); }
+  .remove-btn {
+    padding: 2px 6px; font-size: 11px;
+    background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35);
+  }
+  .scores-row { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
+  .score-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+  .score-box .q { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .score-pair { display: flex; gap: 6px; margin-top: 4px; }
+  .score-pair input { width: 50%; padding: 5px 6px; font-size: 12px; cursor: text; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #f8fafc; border: 1px solid var(--accent);
+    padding: 10px 16px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+  .muted-note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="logo">NFL</div>
+      <div>
+        <h1>NFL Strip Cards — Live Shared App</h1>
+        <p>Live Cloud Sync + Shareable Pool Links</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="copyLinkBtn">Copy Share Link</button>
+      <button class="secondary" id="copyTextBtn">Copy Text Invite</button>
+      <button class="ghost" id="syncNowBtn">Sync Now</button>
+      <button class="ghost" id="newPoolBtn">New Pool</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="meta-row">
+      <span class="badge" id="codeBadge">CODE: U6BEV</span>
+      <span class="badge gold" id="potBadge">$5/line • $50 Pot/Card</span>
+      <span class="badge" id="progressBadge">1/10 Claimed</span>
+      <span class="badge sync" id="syncBadge">Sync: Local / URL</span>
+      <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
+        <label for="playerNameInput" style="font-size:12px; color:var(--muted);">Your Name:</label>
+        <input id="playerNameInput" type="text" placeholder="Nick" style="width:120px; cursor:text;" />
+      </div>
+    </div>
+
+    <div class="sync-panel">
+      <strong>Live Multi-Friend Sync (Firebase Realtime Database):</strong>
+      Paste your Firebase Realtime Database URL once (e.g. <code>https://your-project-default-rtdb.firebaseio.com</code>) and optional auth token if rules require it. Every friend who opens your share link with the same <code>code</code> &amp; <code>db</code> parameters syncs picks and scores automatically.
+      <div class="sync-grid">
+        <input id="dbUrlInput" type="text" placeholder="https://YOUR-PROJECT-default-rtdb.firebaseio.com" />
+        <input id="dbAuthInput" type="password" placeholder="Optional DB auth secret/token" />
+        <button id="connectDbBtn">Connect &amp; Watch Live</button>
+      </div>
+      <div class="muted-note">Tip: If you embed this inside Google Sites, use the hosted URL in <strong>Copy Share Link</strong> so friends open the standalone app directly rather than a private preview frame.</div>
+    </div>
+
+    <div class="matchup-grid">
+      <div><label>Away Team</label><input id="awayInput" type="text" value="49ERS" /></div>
+      <div><label>Home Team</label><input id="homeInput" type="text" value="KC" /></div>
+      <div><label>Game Date</label><input id="dateInput" type="text" value="12/27/26" /></div>
+      <div><label>Buy-in ($/line)</label><input id="buyInInput" type="number" min="1" value="5" /></div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <button id="quickAddBtn">+ Quick-Add Friends</button>
+      <button id="reshuffleBtn">Re-roll Hidden Numbers</button>
+      <button id="toggleRevealAllBtn">Reveal All Numbers (Host)</button>
+    </div>
+
+    <div class="scores-row" id="scoresRow"></div>
+  </section>
+
+  <div class="tabs" id="quarterTabs">
+    <button class="tab active" data-q="all">All 4 Quarters</button>
+    <button class="tab" data-q="1st">1st</button>
+    <button class="tab" data-q="Half">Half</button>
+    <button class="tab" data-q="3rd">3rd</button>
+    <button class="tab" data-q="End">End</button>
+  </div>
+
+  <section class="strips-grid" id="stripsGrid"></section>
+</main>
+
+<div class="toast" id="toast">Synced!</div>
+
+<script>
+const QUARTERS = ["1st", "Half", "3rd", "End"];
+const STORAGE_KEY = "nfl_strip_cards_live_v3";
+const DB_CONFIG_KEY = "nfl_strip_cards_db_v3";
+
+function randomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({length: 5}, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+}
+
+function shuffledDigits() {
+  const arr = [0,1,2,3,4,5,6,7,8,9];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function defaultState() {
+  const digits = {}, scratched = {};
+  QUARTERS.forEach(q => { digits[q] = shuffledDigits(); scratched[q] = Array(10).fill(false); });
+  const lines = Array(10).fill("");
+  lines[4] = "Nick";
+  return {
+    code: "U6BEV", away: "49ERS", home: "KC", date: "12/27/26", buyIn: 5,
+    lines, digits, scratched, revealAll: false, updatedAt: Date.now(),
+    scores: { "1st": { away: "", home: "" }, "Half": { away: "", home: "" }, "3rd": { away: "", home: "" }, "End": { away: "", home: "" } }
+  };
+}
+
+function encodeState(s) {
+  const bytes = new TextEncoder().encode(JSON.stringify(s));
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeHashState(hashStr) {
+  try {
+    const m = hashStr.match(/pool=([A-Za-z0-9\-_]+)/);
+    if (!m) return null;
+    let b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { ...defaultState(), ...JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch (_) { return null; }
+}
+
+const urlParams = new URLSearchParams(location.search);
+let dbConfig = JSON.parse(localStorage.getItem(DB_CONFIG_KEY) || "null") || { url: "", auth: "" };
+if (urlParams.get("db")) dbConfig.url = urlParams.get("db");
+
+let state = decodeHashState(location.hash) || JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultState();
+if (urlParams.get("code")) state.code = urlParams.get("code").toUpperCase();
+let currentPlayer = localStorage.getItem("nfl_strip_player") || "Nick";
+let activeQuarter = "all";
+let pollTimer = null;
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function dbEndpoint() {
+  const base = (dbConfig.url || "").trim().replace(/\/+$/, "");
+  if (!base) return null;
+  const q = dbConfig.auth ? `?auth=${encodeURIComponent(dbConfig.auth)}` : "";
+  return `${base}/pools/${encodeURIComponent(state.code)}.json${q}`;
+}
+
+async function pushToCloud() {
+  const ep = dbEndpoint();
+  if (!ep) return;
+  state.updatedAt = Date.now();
+  try {
+    const res = await fetch(ep, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state)
+    });
+    document.getElementById("syncBadge").textContent = res.ok ? "Sync: Live Cloud ✓" : "Sync: Auth/Rules Error";
+  } catch (_) {
+    document.getElementById("syncBadge").textContent = "Sync: Offline";
+  }
+}
+
+async function pullFromCloud(quiet = true) {
+  const ep = dbEndpoint();
+  if (!ep) {
+    document.getElementById("syncBadge").textContent = "Sync: Local / URL";
+    return;
+  }
+  try {
+    const res = await fetch(ep, { cache: "no-store" });
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (remote && (!remote.updatedAt || remote.updatedAt > (state.updatedAt || 0))) {
+      state = { ...defaultState(), ...remote };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      syncInputsFromState();
+      renderScores();
+      renderStrips();
+      if (!quiet) showToast("Pulled latest pool from cloud");
+    }
+    document.getElementById("syncBadge").textContent = "Sync: Live Cloud ✓";
+  } catch (_) {
+    document.getElementById("syncBadge").textContent = "Sync: Offline";
+  }
+}
+
+function saveState(pushCloud = true) {
+  state.updatedAt = Date.now();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const encoded = encodeState(state);
+  if (encoded.length < 16000) {
+    history.replaceState(null, "", location.pathname + location.search + "#pool=" + encoded);
+  }
+  if (pushCloud) pushToCloud();
+}
+
+function getShareUrl() {
+  const u = new URL(location.href.split("#")[0]);
+  u.searchParams.set("code", state.code);
+  if (dbConfig.url) u.searchParams.set("db", dbConfig.url.trim().replace(/\/+$/, ""));
+  return `${u.toString()}#pool=${encodeState(state)}`;
+}
+
+function quarterWinningDigit(q) {
+  const s = state.scores[q];
+  if (s.away === "" || s.home === "") return null;
+  const total = Number(s.away) + Number(s.home);
+  return Number.isNaN(total) ? null : Math.abs(total) % 10;
+}
+
+function syncInputsFromState() {
+  ["away", "home", "date", "buyIn"].forEach(k => {
+    document.getElementById(k + "Input").value = state[k];
+  });
+}
+
+function renderScores() {
+  const row = document.getElementById("scoresRow");
+  row.innerHTML = "";
+  QUARTERS.forEach(q => {
+    const win = quarterWinningDigit(q);
+    const box = document.createElement("div");
+    box.className = "score-box";
+    box.innerHTML = `
+      <div class="q">${q}${win !== null ? " • Last: " + win : ""}</div>
+      <div class="score-pair">
+        <input type="number" min="0" placeholder="${state.away}" value="${state.scores[q].away}" data-q="${q}" data-side="away" />
+        <input type="number" min="0" placeholder="${state.home}" value="${state.scores[q].home}" data-q="${q}" data-side="home" />
+      </div>`;
+    row.appendChild(box);
+  });
+  row.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", e => {
+      state.scores[e.target.dataset.q][e.target.dataset.side] = e.target.value;
+      saveState(true);
+      renderStrips();
+    });
+  });
+}
+
+function renderStrips() {
+  const claimed = state.lines.filter(Boolean).length;
+  const allClaimed = claimed === 10;
+  document.getElementById("codeBadge").textContent = `CODE: ${state.code}`;
+  document.getElementById("potBadge").textContent = `$${state.buyIn}/line • $${state.buyIn * 10} Pot/Card`;
+  document.getElementById("progressBadge").textContent = `${claimed}/10 Claimed`;
+
+  const grid = document.getElementById("stripsGrid");
+  grid.innerHTML = "";
+  const qs = activeQuarter === "all" ? QUARTERS : [activeQuarter];
+
+  qs.forEach(q => {
+    const strip = document.createElement("div");
+    strip.className = "strip";
+    const winDigit = quarterWinningDigit(q);
+    strip.innerHTML = `<div class="strip-head"><strong>${state.away} vs ${state.home} • ${q}</strong><span>${state.date}</span></div>`;
+
+    for (let i = 0; i < 10; i++) {
+      const owner = state.lines[i];
+      const digit = state.digits[q][i];
+      const canScratch = allClaimed || state.revealAll;
+      const isScratched = state.scratched[q][i] || state.revealAll;
+      const isWinner = winDigit !== null && isScratched && digit === winDigit;
+
+      const row = document.createElement("div");
+      row.className = "line-row" + (isWinner ? " winner" : "");
+
+      const left = document.createElement("div");
+      left.className = "line-left";
+      left.innerHTML = `<span class="line-num">${i + 1}.</span>`;
+
+      if (owner) {
+        const strong = document.createElement("strong");
+        strong.textContent = owner;
+        left.appendChild(strong);
+        const rm = document.createElement("button");
+        rm.className = "remove-btn"; rm.textContent = "✕";
+        rm.onclick = () => { state.lines[i] = ""; saveState(true); renderStrips(); };
+        left.appendChild(rm);
+      } else {
+        const btn = document.createElement("button");
+        btn.className = "claim-btn";
+        btn.textContent = `+ Claim as ${currentPlayer || "Player"}`;
+        btn.onclick = () => { state.lines[i] = (currentPlayer || "Player").trim(); saveState(true); renderStrips(); };
+        left.appendChild(btn);
+      }
+
+      const foil = document.createElement("button");
+      foil.className = "foil" + (isScratched ? " revealed" : "");
+      foil.textContent = isScratched ? `DIGIT ${digit}` : (canScratch ? "SCRATCH" : "LOCKED");
+      foil.onclick = () => {
+        if (!canScratch) { showToast("Claim all 10 lines (or toggle Reveal All) to scratch"); return; }
+        state.scratched[q][i] = !state.scratched[q][i];
+        saveState(true);
+        renderStrips();
+      };
+
+      row.appendChild(left);
+      row.appendChild(foil);
+      strip.appendChild(row);
+    }
+    grid.appendChild(strip);
+  });
+}
+
+document.getElementById("dbUrlInput").value = dbConfig.url || "";
+document.getElementById("dbAuthInput").value = dbConfig.auth || "";
+
+document.getElementById("connectDbBtn").addEventListener("click", async () => {
+  dbConfig.url = document.getElementById("dbUrlInput").value.trim();
+  dbConfig.auth = document.getElementById("dbAuthInput").value.trim();
+  localStorage.setItem(DB_CONFIG_KEY, JSON.stringify(dbConfig));
+  if (pollTimer) clearInterval(pollTimer);
+  if (dbConfig.url) {
+    await pullFromCloud(false);
+    await pushToCloud();
+    pollTimer = setInterval(() => pullFromCloud(true), 4000);
+    showToast("Connected to live cloud sync");
+  } else {
+    document.getElementById("syncBadge").textContent = "Sync: Local / URL";
+    showToast("Cleared DB URL");
+  }
+});
+
+const playerInput = document.getElementById("playerNameInput");
+playerInput.value = currentPlayer;
+playerInput.addEventListener("input", e => {
+  currentPlayer = e.target.value;
+  localStorage.setItem("nfl_strip_player", currentPlayer);
+  renderStrips();
+});
+
+["away", "home", "date", "buyIn"].forEach(key => {
+  const el = document.getElementById(key + "Input");
+  el.value = state[key];
+  el.addEventListener("input", e => {
+    state[key] = key === "buyIn" ? Math.max(1, Number(e.target.value) || 5) : e.target.value.toUpperCase();
+    saveState(true);
+    renderScores();
+    renderStrips();
+  });
+});
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    btn.classList.add("active");
+    activeQuarter = btn.dataset.q;
+    renderStrips();
+  });
+});
+
+document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(getShareUrl()); } catch (_) {}
+  showToast("Shareable pool link copied!");
+});
+
+document.getElementById("copyTextBtn").addEventListener("click", async () => {
+  const claimed = state.lines.filter(Boolean).length;
+  const msg = `NFL Quarter Strip Cards (${state.away} vs ${state.home}, ${state.date})
+Code: ${state.code} • $${state.buyIn}/line • ${claimed}/10 claimed
+Join: ${getShareUrl()}`;
+  try { await navigator.clipboard.writeText(msg); } catch (_) {}
+  showToast("Text invite copied!");
+});
+
+document.getElementById("syncNowBtn").addEventListener("click", () => pullFromCloud(false));
+
+document.getElementById("quickAddBtn").addEventListener("click", () => {
+  const sample = ["Nick", "Alex", "Sam", "Jordan", "Taylor", "Casey", "Morgan", "Riley", "Devon", "Quinn"];
+  let idx = 0;
+  for (let i = 0; i < 10; i++) {
+    if (!state.lines[i]) {
+      while (state.lines.includes(sample[idx]) && idx < sample.length - 1) idx++;
+      state.lines[i] = sample[idx] || `Player ${i + 1}`;
+      idx++;
+    }
+  }
+  saveState(true);
+  renderStrips();
+});
+
+document.getElementById("reshuffleBtn").addEventListener("click", () => {
+  QUARTERS.forEach(q => { state.digits[q] = shuffledDigits(); state.scratched[q] = Array(10).fill(false); });
+  state.revealAll = false;
+  saveState(true);
+  renderStrips();
+});
+
+document.getElementById("toggleRevealAllBtn").addEventListener("click", () => {
+  state.revealAll = !state.revealAll;
+  saveState(true);
+  renderStrips();
+});
+
+document.getElementById("newPoolBtn").addEventListener("click", () => {
+  state = defaultState();
+  state.code = randomCode();
+  syncInputsFromState();
+  saveState(true);
+  renderScores();
+  renderStrips();
+  showToast("Created new pool " + state.code);
+});
+
+syncInputsFromState();
+renderScores();
+renderStrips();
+if (dbConfig.url) {
+  pullFromCloud(true);
+  pollTimer = setInterval(() => pullFromCloud(true), 4000);
+}
+</script>
+</body>
+</html>
